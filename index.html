@@ -113,23 +113,30 @@
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
-      <!-- Skaner kodów -->
+      <!-- Skaner kodów z kamery -->
       <div id="scannerContainer" class="hidden mb-3">
         <div id="reader" class="w-full rounded-lg overflow-hidden border"></div>
         <button onclick="stopScanner()" class="mt-2 w-full py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-semibold">Zamknij kamerę</button>
       </div>
+
+      <!-- Ukryty kontener dla skanowania z pliku -->
+      <div id="fileReaderTemp" class="hidden"></div>
 
       <form id="productForm" class="space-y-3">
         <input type="hidden" id="editId" />
 
         <div>
           <label class="text-xs font-semibold text-slate-600">Kod kreskowy (EAN/UPC)</label>
-          <div class="flex gap-2">
-            <input id="barcode" type="text" placeholder="np. 5900512300108" class="flex-1 p-2 border rounded-lg text-sm" />
-            <button type="button" onclick="startScanner()" class="bg-slate-800 text-white px-3 rounded-lg" title="Skanuj kamerą">
+          <div class="flex gap-1.5">
+            <input id="barcode" type="text" placeholder="np. 5900512300108" class="flex-1 min-w-0 p-2 border rounded-lg text-sm" />
+            <button type="button" onclick="startScanner()" class="bg-slate-800 hover:bg-slate-900 text-white px-2.5 rounded-lg" title="Skanuj kamerą">
               <i class="fa-solid fa-barcode"></i>
             </button>
-            <button type="button" onclick="lookupOpenFoodFacts()" class="bg-blue-600 text-white px-3 rounded-lg text-xs font-semibold" title="Pobierz z Open Food Facts">
+            <label class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 rounded-lg flex items-center justify-center cursor-pointer" title="Wczytaj kod ze zdjęcia">
+              <i class="fa-solid fa-image"></i>
+              <input id="barcodeFileInput" type="file" accept="image/*" onchange="scanBarcodeFromFile(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="lookupOpenFoodFacts()" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 rounded-lg text-xs font-semibold" title="Pobierz z Open Food Facts">
               Szukaj
             </button>
           </div>
@@ -370,7 +377,6 @@
       setTimeout(() => { el.classList.add('hidden'); }, 4000);
     }
 
-    // Eksport kopii zapasowej do JSON
     window.exportBackupJson = async () => {
       try {
         showBackupStatus("Przygotowuję kopię zapasową...");
@@ -403,7 +409,6 @@
       }
     };
 
-    // Import kopii zapasowej z JSON
     window.importBackupJson = async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -978,6 +983,33 @@
         }
       } catch (err) {
         status.textContent = "Błąd połączenia z Open Food Facts.";
+      }
+    };
+
+    // Odczyt kodu kreskowego ze zdjęcia z urządzenia
+    window.scanBarcodeFromFile = async (event) => {
+      const file = event.target.files?.[0];
+      const status = document.getElementById('offStatus');
+      if (!file) return;
+
+      stopScanner();
+      status.textContent = "Odczytuję kod ze zdjęcia...";
+      status.className = "text-xs text-slate-500 mt-1";
+
+      try {
+        const fileScanner = new Html5Qrcode("fileReaderTemp");
+        const decodedText = await fileScanner.scanFile(file, false);
+        fileScanner.clear();
+
+        document.getElementById('barcode').value = decodedText;
+        status.textContent = `Odczytano kod: ${decodedText}`;
+        status.className = "text-xs text-emerald-600 mt-1";
+        window.lookupOpenFoodFacts();
+      } catch (err) {
+        status.textContent = "Nie udało się znaleźć kodu kreskowego na tym zdjęciu.";
+        status.className = "text-xs text-red-600 mt-1";
+      } finally {
+        event.target.value = '';
       }
     };
 
